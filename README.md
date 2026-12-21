@@ -92,4 +92,4 @@ Third-party components keep their own licences (gr-lora_sdr and GNU Radio: GPL-3
 
 ### Web Preview
 
-![Web Preview](2026-12-21 17_59_52-Mesh SDR.png)
+![Web Preview](Web_preview.png)
