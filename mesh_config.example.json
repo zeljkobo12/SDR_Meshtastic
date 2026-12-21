@@ -1,0 +1,25 @@
+{
+  "tx_host": "127.0.0.1",
+  "tx_port": 30004,
+  "level_port": 20102,
+  "rx_host": "127.0.0.1",
+  "rx_port": 20002,
+  "sender": "0x12345678",
+  "long_name": "My SDR node",
+  "short_name": "SDR",
+  "tx_channel": "Srbija",
+  "channels": [
+    {"name": "Srbija", "key": "AQ=="},
+    {"name": "NoviSad", "key": "AQ=="},
+    {"name": "SrbijaMesh", "key": "AQ=="},
+    {"name": "MediumFast", "key": "AQ=="}
+  ],
+  "hops": 3,
+  "repeat": 1,
+  "beacon_hours": 2,
+  "beacon_channels": null,
+  "beacon_position": true,
+  "lat": null,
+  "lon": null,
+  "alt": 0
+}

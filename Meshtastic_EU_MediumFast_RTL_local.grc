@@ -1,0 +1,608 @@
+options:
+  parameters:
+    author: Josh Conway (CrankyLinuxUser)
+    catch_exceptions: 'True'
+    category: '[GRC Hier Blocks]'
+    cmake_opt: ''
+    comment: ''
+    copyright: ''
+    description: MediumFast only, EU_868, local RTL-SDR dongle (headless, ZMQ PUB
+      on 127.0.0.1:20002)
+    gen_cmake: 'On'
+    gen_linking: dynamic
+    generate_options: no_gui
+    hier_block_src_path: '.:'
+    id: Meshtastic_EU_MediumFast_RTL_local
+    max_nouts: '0'
+    output_language: python
+    placement: (0,0)
+    qt_qss_theme: ''
+    realtime_scheduling: ''
+    run: 'True'
+    run_command: '{python} -u {filename}'
+    run_options: prompt
+    sizing_mode: fixed
+    thread_safe_setters: ''
+    title: Meshtastic_EU_MediumFast_RTL_local
+    window_size: ''
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 16
+    - 4
+    rotation: 0
+    state: enabled
+blocks:
+- name: lora_250bandwidth
+  id: variable
+  parameters:
+    comment: ''
+    value: '250000'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 304
+    - 72.0
+    rotation: 0
+    state: enabled
+- name: center_250KHz
+  id: variable
+  parameters:
+    comment: ''
+    value: '869525000'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 304
+    - 8.0
+    rotation: 0
+    state: enabled
+- name: cr_45
+  id: variable
+  parameters:
+    comment: ''
+    value: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 736
+    - 8.0
+    rotation: 0
+    state: enabled
+- name: has_crc
+  id: variable
+  parameters:
+    comment: ''
+    value: 'True'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 896
+    - 8.0
+    rotation: 0
+    state: enabled
+- name: impl_head
+  id: variable
+  parameters:
+    comment: ''
+    value: 'False'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 816
+    - 8.0
+    rotation: 0
+    state: enabled
+- name: payload_length
+  id: variable
+  parameters:
+    comment: ''
+    value: '237'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1016
+    - 80.0
+    rotation: 0
+    state: enabled
+- name: preamble_length
+  id: variable
+  parameters:
+    comment: ''
+    value: '17'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 816
+    - 80.0
+    rotation: 0
+    state: enabled
+- name: radio_center_freq
+  id: variable
+  parameters:
+    comment: ''
+    value: '869000000'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 176
+    - 8.0
+    rotation: 0
+    state: enabled
+- name: samp_rate
+  id: variable
+  parameters:
+    comment: ''
+    value: '2000000'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 176
+    - 72.0
+    rotation: 0
+    state: enabled
+- name: soft_decoding
+  id: variable
+  parameters:
+    comment: ''
+    value: 'True'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 968
+    - 8.0
+    rotation: 0
+    state: enabled
+- name: sync_word
+  id: variable
+  parameters:
+    comment: 'Technically the sync-word here for meshtastic is 0x2b
+
+      Trying this leads to no data gathered.
+
+      Using the [0,0] works.'
+    value: '[0,0]'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 928
+    - 80.0
+    rotation: 0
+    state: enabled
+- name: bandpass250k
+  id: variable_band_pass_filter_taps
+  parameters:
+    beta: '6.76'
+    comment: ''
+    gain: '1.0'
+    high_cutoff_freq: lora_250bandwidth/2
+    low_cutoff_freq: -lora_250bandwidth/2
+    samp_rate: samp_rate
+    type: complex_band_pass
+    value: ''
+    width: lora_250bandwidth/10
+    win: window.WIN_HAMMING
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1208
+    - 4.0
+    rotation: 0
+    state: enabled
+- name: freq_xlating_fir_filter_xxx_0
+  id: freq_xlating_fir_filter_xxx
+  parameters:
+    affinity: ''
+    alias: ''
+    center_freq: center_250KHz - radio_center_freq
+    comment: 'Set Minoutbuf = 17000
+
+      Frame Sync needs that'
+    decim: int(samp_rate/(lora_250bandwidth * 4))
+    maxoutbuf: '0'
+    minoutbuf: '17000'
+    samp_rate: samp_rate
+    taps: bandpass250k
+    type: ccc
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 408
+    - 368.0
+    rotation: 0
+    state: enabled
+- name: lora_sdr_frame_sync_0_1
+  id: lora_sdr_frame_sync
+  parameters:
+    affinity: ''
+    alias: ''
+    bandwidth: lora_250bandwidth
+    center_freq: center_250KHz
+    comment: 'MediumFast
+
+      SF=9, CR=5, BW=250KHz'
+    impl_head: impl_head
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    os_factor: '4'
+    preamb_len: preamble_length
+    sf: '9'
+    show_log_port: 'True'
+    sync_word: sync_word
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 696
+    - 776.0
+    rotation: 0
+    state: enabled
+- name: lora_sdr_fft_demod_0_1
+  id: lora_sdr_fft_demod
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    max_log_approx: 'True'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    soft_decoding: soft_decoding
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 896
+    - 792.0
+    rotation: 0
+    state: enabled
+- name: lora_sdr_gray_mapping_0_1
+  id: lora_sdr_gray_mapping
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    soft_decoding: soft_decoding
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1064
+    - 792.0
+    rotation: 0
+    state: enabled
+- name: lora_sdr_deinterleaver_0_1
+  id: lora_sdr_deinterleaver
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    soft_decoding: soft_decoding
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1064
+    - 840.0
+    rotation: 180
+    state: enabled
+- name: lora_sdr_hamming_dec_0_1
+  id: lora_sdr_hamming_dec
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    soft_decoding: soft_decoding
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 896
+    - 840.0
+    rotation: 180
+    state: enabled
+- name: lora_sdr_header_decoder_0_1
+  id: lora_sdr_header_decoder
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    cr: cr_45
+    has_crc: has_crc
+    impl_head: impl_head
+    ldro: '2'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    pay_len: payload_length
+    print_header: 'False'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 896
+    - 888.0
+    rotation: 0
+    state: enabled
+- name: lora_sdr_dewhitening_0_1
+  id: lora_sdr_dewhitening
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    maxoutbuf: '0'
+    minoutbuf: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1080
+    - 896.0
+    rotation: 0
+    state: enabled
+- name: lora_sdr_crc_verif_0_1
+  id: lora_sdr_crc_verif
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    output_crc_check: 'False'
+    print_rx_msg: '2'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1216
+    - 880.0
+    rotation: 0
+    state: enabled
+- name: zeromq_pub_sink_0_0_2_1
+  id: zeromq_pub_sink
+  parameters:
+    address: tcp://127.0.0.1:20002
+    affinity: ''
+    alias: ''
+    bind: 'True'
+    comment: MediumFast
+    drop_on_hwm: 'True'
+    hwm: '-1'
+    key: ''
+    pass_tags: 'False'
+    timeout: '100'
+    type: byte
+    vlen: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1448
+    - 840.0
+    rotation: 0
+    state: enabled
+- name: rx_gain
+  id: variable
+  parameters:
+    comment: edit the value; was a slider in the GUI version
+    value: '20'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 176
+    - 136.0
+    rotation: 0
+    state: enabled
+- name: ppm_corr
+  id: variable
+  parameters:
+    comment: edit the value; was a slider in the GUI version
+    value: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 176
+    - 200.0
+    rotation: 0
+    state: enabled
+- name: osmosdr_source_0
+  id: osmosdr_source
+  parameters:
+    affinity: ''
+    alias: ''
+    ant0: ''
+    args: rtl=0
+    bb_gain0: '20'
+    bw0: '0'
+    clock_source0: ''
+    comment: RTL-SDR via rtl_tcp server on 192.168.3.189 (default port 1234)
+    corr0: ppm_corr
+    dc_offset_mode0: '0'
+    freq0: radio_center_freq
+    gain0: rx_gain
+    gain_mode0: 'False'
+    if_gain0: '20'
+    iq_balance_mode0: '0'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    nchan: '1'
+    num_mboards: '1'
+    sample_rate: samp_rate
+    sync: sync
+    type: fc32
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 64
+    - 368.0
+    rotation: 0
+    state: enabled
+- name: level_mag
+  id: blocks_complex_to_mag_squared
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: Signal level tap (for SNR display in the web UI)
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    vlen: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 408
+    - 198.0
+    rotation: 0
+    state: enabled
+- name: level_int
+  id: blocks_integrate_xx
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: 1 Msps / 25000 = 40 level values per second
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    type: float
+    decim: '25000'
+    vlen: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 608
+    - 198.0
+    rotation: 0
+    state: enabled
+- name: level_pub
+  id: zeromq_pub_sink
+  parameters:
+    address: tcp://127.0.0.1:20102
+    affinity: ''
+    alias: ''
+    bind: 'True'
+    comment: Level stream, port 20102
+    drop_on_hwm: 'True'
+    hwm: '-1'
+    key: ''
+    pass_tags: 'False'
+    timeout: '100'
+    type: float
+    vlen: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 828
+    - 198.0
+    rotation: 0
+    state: enabled
+connections:
+- - osmosdr_source_0
+  - '0'
+  - freq_xlating_fir_filter_xxx_0
+  - '0'
+- - freq_xlating_fir_filter_xxx_0
+  - '0'
+  - lora_sdr_frame_sync_0_1
+  - '0'
+- - lora_sdr_frame_sync_0_1
+  - '0'
+  - lora_sdr_fft_demod_0_1
+  - '0'
+- - lora_sdr_fft_demod_0_1
+  - '0'
+  - lora_sdr_gray_mapping_0_1
+  - '0'
+- - lora_sdr_gray_mapping_0_1
+  - '0'
+  - lora_sdr_deinterleaver_0_1
+  - '0'
+- - lora_sdr_deinterleaver_0_1
+  - '0'
+  - lora_sdr_hamming_dec_0_1
+  - '0'
+- - lora_sdr_hamming_dec_0_1
+  - '0'
+  - lora_sdr_header_decoder_0_1
+  - '0'
+- - lora_sdr_header_decoder_0_1
+  - '0'
+  - lora_sdr_dewhitening_0_1
+  - '0'
+- - lora_sdr_header_decoder_0_1
+  - frame_info
+  - lora_sdr_frame_sync_0_1
+  - frame_info
+- - lora_sdr_dewhitening_0_1
+  - '0'
+  - lora_sdr_crc_verif_0_1
+  - '0'
+- - lora_sdr_crc_verif_0_1
+  - '0'
+  - zeromq_pub_sink_0_0_2_1
+  - '0'
+- - freq_xlating_fir_filter_xxx_0
+  - '0'
+  - level_mag
+  - '0'
+- - level_mag
+  - '0'
+  - level_int
+  - '0'
+- - level_int
+  - '0'
+  - level_pub
+  - '0'
+metadata:
+  file_format: 1
+  grc_version: 3.10.9.2
