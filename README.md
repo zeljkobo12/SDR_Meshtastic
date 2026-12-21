@@ -79,3 +79,17 @@ or (at your option) any later version. It is distributed in the hope that it wil
 **without any warranty**; see the `LICENSE` file.
 
 Third-party components keep their own licences (gr-lora_sdr and GNU Radio: GPL-3.0).
+
+# SDR_Meshtastic
+
+## Screenshots
+
+### GNU Radio Companion flowgraph
+
+![GRC Flowgraph](images/EU_MediumFast_TX_LibreSDR_headless.png)
+![GRC Flowgraph](images/Meshtastic_EU_MediumFast_RTL_local.png)
+![GRC Flowgraph](images/Meshtastic_EU_MediumFast_LibreSDR_local.png)
+
+### Web Preview
+
+![Web Preview](2026-12-21 17_59_52-Mesh SDR.png)
