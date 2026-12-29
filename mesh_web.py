@@ -205,6 +205,10 @@ class State:
                             self.broadcast({"type": "ack", "id": mid, "hops": e["acked"]})
             elif r["type"] == "other":
                 self.stats["other"] += 1; self.other_hashes[r["hash"]] += 1
+            elif r["type"] == "bad" and r.get("damaged"):
+                self.stats["damaged"] = self.stats.get("damaged", 0) + 1     # shown only with "show announcements"
+                self.add_chat({"dir": "sys", "ts": r["ts"], "channel": r.get("channel", ""), "ann": True,
+                               "text": f"damaged packet from {self.rx.who(r['frm'])} ({len(r['raw']) // 2} bytes, not text) {r['raw'][:44]}"})
             elif r["type"] == "bad":
                 self.stats["bad"] += 1
                 if r.get("nokey") and time.time() - self.nokey_t.get(r["frm"], 0) > 600:
@@ -558,14 +562,15 @@ def demo_loop(st):
 
 # --------------------------------------------------------------------- web page
 PAGE = r"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#12151a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Mesh SDR</title>
 <link rel="icon" type="image/svg+xml" href="%%ICON%%">
 <style>
 :root{--bg:#f4f5f7;--panel:#fff;--ink:#1b1f24;--mute:#68717d;--line:#dde1e6;--accent:#1f7a52;--accent-ink:#fff;--out:#e3f3ea;--in:#eef0f3;--sys:#8a6d00;--warn:#b3261e}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12151a;--panel:#1a1e25;--ink:#e6e9ee;--mute:#8d96a3;--line:#2b313b;--accent:#35b27a;--accent-ink:#062014;--out:#173528;--in:#242a33;--sys:#d6b341;--warn:#ff8a80}}
 :root[data-theme=dark]{--bg:#12151a;--panel:#1a1e25;--ink:#e6e9ee;--mute:#8d96a3;--line:#2b313b;--accent:#35b27a;--accent-ink:#062014;--out:#173528;--in:#242a33;--sys:#d6b341;--warn:#ff8a80}
-*{box-sizing:border-box}html,body{height:100%}
+*{box-sizing:border-box}html,body{height:100%;height:100dvh}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
 header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
 header h1{font-size:16px;margin:0;font-weight:650}header .me{color:var(--mute);font-size:13px}
@@ -625,15 +630,47 @@ select,input,button{font:inherit;color:var(--ink);background:var(--panel);border
 #text{flex:1;min-width:180px}button{cursor:pointer}button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
 button:disabled{opacity:.5;cursor:default}#rep{width:62px}.count{font-size:12px;color:var(--mute);min-width:44px;text-align:right}
 .err{color:var(--warn);font-size:13px;width:100%}
-@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:200px 1fr}.msg{max-width:92%}}
+.pills{display:contents}.views,#moreb{display:none}#more{display:contents}#last{order:1}#conn{order:2}
+@media(max-width:760px){
+ header{padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));gap:6px 10px}header .me,header .spacer{display:none}header h1{flex:1}#conn,#last{order:0}.pills{order:1}
+ .pills{display:flex;align-items:center;gap:6px;overflow-x:auto;width:100%;flex-wrap:nowrap;scrollbar-width:none;padding-bottom:2px}.pills::-webkit-scrollbar{display:none}
+ .pills .pill,.pills label.pill{flex:none;padding:6px 11px;font-size:13px}
+ .views{display:flex;gap:8px;padding:8px 10px 0}.views button{flex:1;padding:10px 0;font-weight:650;min-height:44px}
+ .views button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+ main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:8px}
+ body[data-view=chat] main>section:first-child{display:none}
+ body[data-view=nodes] main>section:nth-child(2),body[data-view=nodes] form{display:none}
+ .card h2 small{display:none}.msg{max-width:94%}
+ #nodes li{padding:11px 10px;border-bottom:1px solid var(--line);border-radius:0}#nodes .n{font-size:16px}
+ select,input:not([type=checkbox]),button{font-size:16px;min-height:44px}
+ button.pill{min-height:36px}.hd button{min-height:34px;padding:2px 12px}.card{min-width:0}
+ #nsearch{margin:8px}
+ .tabs{flex-wrap:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs::-webkit-scrollbar{display:none}
+ .tab{flex:none;min-height:44px;padding:10px 14px 9px}
+ .acts button,.emo{font-size:18px;padding:4px 8px;min-height:36px}
+ form{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:stretch}
+ form>*{min-width:0}
+ form .to{order:1;grid-column:1/-1}
+ #chan{order:2;grid-column:1}form label.s{order:3;grid-column:2;display:flex;align-items:center;gap:2px}
+ .count{order:4;grid-column:3;align-self:center}#moreb{order:5;grid-column:4;display:block;padding:0 12px}
+ #text{order:6;grid-column:1;min-width:0}#emo{order:7;grid-column:2/4;font-size:22px}#send{order:8;grid-column:4;padding:0 14px;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+ #rep{width:52px;padding:8px 4px;text-align:center}
+ #more{display:none;order:9;grid-column:1/-1;gap:6px;flex-wrap:wrap}#more.open{display:flex}#more button{flex:1 1 40%}#more .chk{flex:1 1 100%;min-height:36px}
+ form .err{order:10;grid-column:1/-1}
+ .modal .trace{width:96%;max-height:92dvh;overflow:auto}
+ #mapcard{padding:10px!important;width:98%!important}
+ #mapcard select,#mapcard button{min-height:40px}
+}
+@media(max-width:380px){.views button{font-size:14px}#send{max-width:40vw}}
 </style></head><body>
-<header><h1>Mesh SDR</h1><span class="me" id="me"></span><span class="spacer"></span>
-<span class="pill" id="demo" hidden>demo mode - nothing is transmitted</span>
+<header><h1>Mesh SDR</h1><span class="me" id="me"></span><span class="spacer"></span><span class="pill" id="conn">connecting…</span>
+<div class="pills"><span class="pill" id="demo" hidden>demo mode - nothing is transmitted</span>
 <label class="pill" style="cursor:pointer"><input type="checkbox" id="showann" style="padding:0;vertical-align:-2px"> show announcements</label>
 <span class="pill" id="bc" hidden></span>
 <span class="pill" id="air" title="">airtime 0.0% / 1 h</span>
 <button class="pill" id="mapb" type="button" style="cursor:pointer">🗺 Map</button>
-<span class="pill" id="conn">connecting…</span><span class="pill" id="last">no packets yet</span></header>
+<span class="pill" id="last">no packets yet</span></div></header>
+<nav class="views" id="views"><button type="button" data-v="chat" class="on">💬 Chat</button><button type="button" data-v="nodes">📡 Nodes <span id="ncount"></span></button></nav>
 <main>
  <section class="card"><h2>Nodes heard <small>click one for a private message (🔑 = its key is known)</small></h2><input id="nsearch" type="search" placeholder="Search nodes (name, short name, id)…" autocomplete="off"><ul id="nodes"></ul><div class="stats" id="stats"></div></section>
  <section class="card"><h2 class="hd">Messages <button type="button" id="clr" title="Clear the chat window">Clear history</button></h2><div class="tabs" id="tabs"></div><div id="log"><div class="empty" id="empty">Waiting for messages…</div></div></section>
@@ -645,13 +682,13 @@ button:disabled{opacity:.5;cursor:default}#rep{width:62px}.count{font-size:12px;
   <button type="button" class="emo" id="emo" title="Emoji" style="font-size:20px">😀</button>
   <span class="count" id="count">0/200</span>
   <label class="s" title="Send each packet this many times">×<input id="rep" type="number" min="1" max="6" value="1"></label>
-  <button class="primary" id="send">Send</button><button type="button" id="ni">Send node name</button><button type="button" id="pos">Send position</button><button type="button" id="tr" title="Select a node in the list first">Traceroute</button><label class="chk" title="Encrypt the request with the channel key instead of the node's key. Relays can then add their names to the route. The target may ignore such requests; if no answer comes, use the normal way."><input type="checkbox" id="trch"> via channel</label>
+  <button class="primary" id="send">Send</button><button type="button" id="moreb" aria-expanded="false">⋯ More</button><span id="more"><button type="button" id="ni">Send node name</button><button type="button" id="pos">Send position</button><button type="button" id="tr" title="Select a node in the list first">Traceroute</button><label class="chk" title="Encrypt the request with the channel key instead of the node's key. Relays can then add their names to the route. The target may ignore such requests; if no answer comes, use the normal way."><input type="checkbox" id="trch"> via channel</label></span>
   <div class="err" id="err" hidden></div>
  </form>
 </main>
 <div class="pop" id="pop"></div>
 <div class="modal" id="modal"><div id="modalbody"></div></div>
-<div class="modal" id="mapm"><div class="card" style="width:min(760px,96%);padding:14px 16px;max-height:94vh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">Node map <small id="mapnote"></small></h2><span style="display:flex;gap:4px;align-items:center"><select id="maplayer" title="Map background"><option value="gray">Gray map (Esri)</option><option value="osm">Streets (OpenStreetMap)</option><option value="off">Offline (no map)</option></select><button id="mapin" type="button" title="Zoom in">＋</button><button id="mapout" type="button" title="Zoom out">－</button><button id="maprst" type="button" title="Fit all nodes">Reset</button><button id="mapx" type="button" style="border:0;background:none;font-size:18px;color:var(--ink)">✕</button></span></div><canvas id="mapcv" width="900" height="640" style="width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:var(--bg)"></canvas><div id="mapinfo" style="margin-top:8px;font-size:14px;color:var(--mute);min-height:20px;white-space:pre-line">Scroll or use + / − to zoom, drag to move, click a node for details.</div></div></div>
+<div class="modal" id="mapm"><div class="card" style="width:min(760px,96%);padding:14px 16px;max-height:94dvh;overflow:auto" id="mapcard"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px"><h2 style="margin:0">Node map <small id="mapnote"></small></h2><span style="display:flex;gap:4px;align-items:center"><select id="maplayer" title="Map background"><option value="gray">Gray map (Esri)</option><option value="osm">Streets (OpenStreetMap)</option><option value="off">Offline (no map)</option></select><button id="mapin" type="button" title="Zoom in">＋</button><button id="mapout" type="button" title="Zoom out">－</button><button id="maprst" type="button" title="Fit all nodes">Reset</button><button id="mapx" type="button" style="border:0;background:none;font-size:18px;color:var(--ink)">✕</button></span></div><canvas id="mapcv" width="900" height="640" style="width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:var(--bg);touch-action:none"></canvas><div id="mapinfo" style="margin-top:8px;font-size:14px;color:var(--mute);min-height:20px;white-space:pre-line">Scroll or use + / − to zoom, drag to move, click a node for details.</div></div></div>
 <script>
 let TOKEN="",ME=null;const $=id=>document.getElementById(id);
 const log=$("log"),nodes=new Map(),msgs=new Map();let TO=null;const COL={direct:"#9b6bff"};const chCol=n=>COL[n]||"#8a93a0";
@@ -801,11 +838,20 @@ $("mapout").onclick=()=>mapZoom(-1,$("mapcv").width/2,$("mapcv").height/2);
 $("maprst").onclick=()=>{MV=null;MSEL=null;$("mapinfo").textContent=MAPHINT;drawMap()};
 $("mapcv").addEventListener("wheel",e=>{e.preventDefault();const [x,y]=mapPos(e);mapZoom(e.deltaY<0?0.4:-0.4,x,y)},{passive:false});
 $("mapcv").addEventListener("dblclick",e=>{const [x,y]=mapPos(e);mapZoom(1,x,y)});
-let DRAG=null;
-$("mapcv").addEventListener("mousedown",e=>{if(!MV)return;DRAG={x:e.clientX,y:e.clientY,cx:WX(MV.lon,MV.Z),cy:WY(MV.lat,MV.Z),Z:MV.Z,moved:false};$("mapcv").style.cursor="grabbing"});
-window.addEventListener("mousemove",e=>{if(!DRAG)return;const r=$("mapcv").getBoundingClientRect(),k=$("mapcv").width/r.width,dx=(e.clientX-DRAG.x)*k,dy=(e.clientY-DRAG.y)*k;
-  if(Math.abs(dx)+Math.abs(dy)>4)DRAG.moved=true;if(DRAG.moved){MV={Z:DRAG.Z,lat:UNLAT(DRAG.cy-dy,DRAG.Z),lon:UNLON(DRAG.cx-dx,DRAG.Z)};drawMap()}});
-window.addEventListener("mouseup",()=>{$("mapcv").style.cursor="grab";setTimeout(()=>{DRAG=null},0)});
+let DRAG=null;const PTR=new Map();let PINCH=null;
+$("mapcv").addEventListener("pointerdown",e=>{if(!MV)return;$("mapcv").setPointerCapture(e.pointerId);PTR.set(e.pointerId,[e.clientX,e.clientY]);
+  if(PTR.size===1){DRAG={x:e.clientX,y:e.clientY,cx:WX(MV.lon,MV.Z),cy:WY(MV.lat,MV.Z),Z:MV.Z,moved:false};$("mapcv").style.cursor="grabbing"}
+  else if(PTR.size===2){const [a,b]=[...PTR.values()];PINCH={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1};if(DRAG)DRAG.moved=true}});
+$("mapcv").addEventListener("pointermove",e=>{if(!PTR.has(e.pointerId))return;PTR.set(e.pointerId,[e.clientX,e.clientY]);
+  if(PTR.size>=2&&PINCH){const [a,b]=[...PTR.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1])||1,r=$("mapcv").getBoundingClientRect(),k=$("mapcv").width/r.width;
+    const mx=((a[0]+b[0])/2-r.left)*k,my=((a[1]+b[1])/2-r.top)*k;mapZoom(Math.log2(d/PINCH.d),mx,my);PINCH.d=d;
+    if(DRAG){DRAG.moved=true;DRAG.x=(a[0]+b[0])/2;DRAG.y=(a[1]+b[1])/2;DRAG.cx=WX(MV.lon,MV.Z);DRAG.cy=WY(MV.lat,MV.Z);DRAG.Z=MV.Z}return}
+  if(!DRAG||PTR.size!==1)return;const r=$("mapcv").getBoundingClientRect(),k=$("mapcv").width/r.width,dx=(e.clientX-DRAG.x)*k,dy=(e.clientY-DRAG.y)*k;
+  if(Math.abs(dx)+Math.abs(dy)>(e.pointerType==="touch"?10:4))DRAG.moved=true;if(DRAG.moved){MV={Z:DRAG.Z,lat:UNLAT(DRAG.cy-dy,DRAG.Z),lon:UNLON(DRAG.cx-dx,DRAG.Z)};drawMap()}});
+const ptrEnd=e=>{PTR.delete(e.pointerId);if(PTR.size<2)PINCH=null;
+  if(PTR.size===1&&DRAG){const [p]=[...PTR.values()];DRAG.x=p[0];DRAG.y=p[1];DRAG.cx=WX(MV.lon,MV.Z);DRAG.cy=WY(MV.lat,MV.Z);DRAG.Z=MV.Z;DRAG.moved=true}
+  if(!PTR.size){$("mapcv").style.cursor="grab";setTimeout(()=>{DRAG=null},0)}};
+$("mapcv").addEventListener("pointerup",ptrEnd);$("mapcv").addEventListener("pointercancel",ptrEnd);
 $("mapcv").style.cursor="grab";
 $("mapcv").addEventListener("click",e=>{if(DRAG&&DRAG.moved)return;const [x,y]=mapPos(e);
   const near=MAPPTS.map(p=>({p,d:Math.hypot(p.X-x,p.Y-y)})).filter(o=>o.d<16).sort((a,b)=>a.d-b.d);
@@ -839,18 +885,24 @@ function inkOn(hex){const h=(hex||"").replace("#","");if(h.length!==6)return "#f
   return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]>0.4?"#111":"#fff"}
 function sendLabel(){                                   // the Send button and message box show where the message will go
   const n=TO!==null?nodes.get(TO):null,col=n?"#9b6bff":chCol($("chan").value),b=$("send"),t=$("text");
-  b.textContent=n?"Send private → "+(n.name||n.id_hex).slice(0,18):"Send to "+$("chan").value;
+  b.textContent=isMobile()?(n?"Send → "+(n.name||n.id_hex).slice(0,10):"Send"):n?"Send private → "+(n.name||n.id_hex).slice(0,18):"Send to "+$("chan").value;
   b.style.background=col;b.style.borderColor=col;b.style.color=inkOn(col);
   t.style.borderColor=col;t.style.boxShadow="0 0 0 1px "+col;
   t.placeholder=n?"Private message to "+(n.name||n.id_hex):"Message to "+$("chan").value+"…"}
 function chanColor(){$("chan").style.borderColor=$("chan").style.color=chCol($("chan").value);sendLabel()}
+const isMobile=()=>matchMedia("(max-width:760px)").matches;
+function setView(v){document.body.dataset.view=v;document.querySelectorAll("#views button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  try{sessionStorage.setItem("view",v)}catch(e){}if(v==="chat"){log.scrollTop=log.scrollHeight}}
+document.querySelectorAll("#views button").forEach(b=>b.onclick=()=>setView(b.dataset.v));
+{let v="chat";try{v=sessionStorage.getItem("view")||"chat"}catch(e){}setView(v==="nodes"?"nodes":"chat")}
+$("moreb").onclick=()=>{const o=$("more").classList.toggle("open");$("moreb").setAttribute("aria-expanded",o);$("moreb").textContent=o?"⋯ Less":"⋯ More"};
 function setTo(id){TO=id;const n=id!==null?nodes.get(id):null;$("to").className="to"+(n?" on":"");
-  $("toname").textContent=n?"private → "+(n.name||n.id_hex):"";sendLabel();renderNodes();$("text").focus()}
+  $("toname").textContent=n?"private → "+(n.name||n.id_hex):"";sendLabel();renderNodes();if(!isMobile())$("text").focus()}
 function renderNodes(){
-  const ul=$("nodes");ul.replaceChildren();
+  const ul=$("nodes");ul.replaceChildren();$("ncount").textContent=nodes.size?"("+nodes.size+")":"";
   const q=$("nsearch").value.trim().toLowerCase();
   [...nodes.values()].filter(n=>!q||((n.name||"")+" "+(n.short||"")+" "+n.id_hex).toLowerCase().includes(q)).sort((a,b)=>b.last-a.last).forEach(n=>{
-    const li=el("li",n.id===TO?"sel":"");li.onclick=()=>setTo(n.id===TO?null:n.id);li.append(el("span","n",(n.has_key?"🔑 ":"")+(n.name||n.id_hex)),el("span","r",ago(n.last)+" ago"));
+    const li=el("li",n.id===TO?"sel":"");li.onclick=()=>{setTo(n.id===TO?null:n.id);if(isMobile()&&n.id===TO)setView("chat")};li.append(el("span","n",(n.has_key?"🔑 ":"")+(n.name||n.id_hex)),el("span","r",ago(n.last)+" ago"));
     li.append(el("span","s",(n.short?n.short+" · ":"")+n.id_hex),el("span","r",(n.hops===null?"":n.hops===0?"direct":n.hops+" hop"+(n.hops>1?"s":""))));
     const ex=el("span","s");ex.style.gridColumn="1 / -1";const bits=[];
     if(typeof n.snr==="number"){const sp=snrEl(n.snr);sp.textContent="SNR "+n.snr.toFixed(1)+(n.snr_hist&&n.snr_hist.length>1?" "+spark(n.snr_hist):"");sp.title="Last SNR, with the trend of the last packets. Estimate, about ±2 dB.";ex.append(sp)}
@@ -862,7 +914,7 @@ function renderNodes(){
 function setAir(a){const p=$("air");if(!a)return;p.textContent="airtime "+a.pct.toFixed(a.pct<0.1?3:a.pct<1?2:1)+"% / 1 h";p.className="pill"+(a.pct>=10?" bad":a.pct>=7?" warn":a.n?" ok":"");
   p.title=a.n+" transmissions, "+a.sec+" s on air in the last hour (estimate from packet length). The usual limit in the EU 869.4-869.65 MHz band is 10 % duty cycle."}
 function setStats(s){setAir(s.air);
-  $("stats").textContent=s.decoded+" decoded · "+s.other+" other channels"+(s.bad?" · "+s.bad+" unreadable":"")+(s.level===-1?" · SNR: no level stream":s.level>5?" · SNR: level stream stopped":s.snr_why?" · SNR: "+s.snr_why:"")+
+  $("stats").textContent=s.decoded+" decoded · "+s.other+" other channels"+(s.bad?" · "+s.bad+" unreadable":"")+(s.damaged?" · "+s.damaged+" damaged":"")+(s.level===-1?" · SNR: no level stream":s.level>5?" · SNR: level stream stopped":s.snr_why?" · SNR: "+s.snr_why:"")+
     (s.top_other.length?" ("+s.top_other.map(x=>x[0]+"×"+x[1]).join(", ")+")":"");
   $("last").textContent=s.last_rx?"last packet "+ago(s.last_rx)+" ago":"no packets yet";$("last").className="pill"+(s.last_rx&&Date.now()/1000-s.last_rx<600?" ok":"")}
 let lastRx=0;setInterval(()=>{renderNodes();if(lastRx)$("last").textContent="last packet "+ago(lastRx)+" ago"},15000);

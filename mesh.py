@@ -207,6 +207,11 @@ def data_traceroute_reply(request_id, route, snr_towards):
     if snr_towards: rd += f_bytes(2, b"".join(varint(v & 0xFFFFFFFFFFFFFFFF) for v in snr_towards))
     return f_varint(1, 70) + f_bytes(2, rd) + varint((6 << 3) | 5) + struct.pack("<I", request_id)
 
+def text_ok(pl):
+    """Text of a text-message payload, or None when it is not text at all (a damaged packet)."""
+    t = text_body(pl)
+    return None if t.startswith("[not text:") else t
+
 def text_body(pl):
     """Text of a text-message payload. Normal text is UTF-8 (Cyrillic included). Anything else is shown as hex instead of
     garbage characters, after trying the usual compression formats."""
@@ -363,6 +368,8 @@ class Receiver:
             try:
                 d = parse_pb(pkc_decrypt(get_private(self.cfg), pub, pid, frm, m[16:]))
                 port, pl = d.get(1, 0), d.get(2, b"")
+                if port == 1 and text_ok(pl) is None:
+                    return dict(base, type="bad", damaged=True, channel="direct", raw=pl.hex())
                 return dict(base, type="packet", channel="direct", kind=PORTS.get(port, f"port {port}"), port=port,
                             body=text_body(pl) if port == 1 else f"{len(pl)} bytes", short="",
                             reply_id=d.get(7), emoji=bool(d.get(8)), want=bool(d.get(3)), **tr_info(d), extra=extras(port, pl),
@@ -378,7 +385,10 @@ class Receiver:
             port, pl = d.get(1, 0), d.get(2, b"")
             kind = PORTS.get(port, f"port {port}")
             short = ""
-            if port == 1: body = text_body(pl)
+            if port == 1:
+                body = text_ok(pl)
+                if body is None:                                     # not text: most likely a damaged packet (CRC not checked)
+                    return dict(base, type="bad", damaged=True, channel=cname, raw=pl.hex())
             elif port == 4:
                 u = parse_pb(pl)
                 ln = u.get(2, b"").decode("utf-8", "replace"); short = u.get(3, b"").decode("utf-8", "replace")

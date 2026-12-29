@@ -15,6 +15,7 @@ Author: **YU7TTY** (Novi Sad, Serbia). Developed with the help of Claude (Anthro
 
 - **Receive and send** text on several channels at once (default key `AQ==`), channel tabs with unread flashing
 - Replies, emoji reactions, private messages with public-key encryption, traceroute (and answers to traceroutes to you)
+- **Phone-friendly page:** Chat / Nodes switch, compact message box, touch map with pinch zoom
 - Node list with search, SNR per message and node, battery/telemetry, node map with real map tiles (or offline)
 - Automatic node info and position beacon, airtime meter, chat history that survives restarts
 - Headless RX/TX flowgraphs with live gain and frequency-shift settings, Windows launchers and autostart
@@ -80,6 +81,7 @@ or (at your option) any later version. It is distributed in the hope that it wil
 
 Third-party components keep their own licences (gr-lora_sdr and GNU Radio: GPL-3.0).
 
+
 # SDR_Meshtastic
 
 ## Screenshots
@@ -94,3 +96,4 @@ Third-party components keep their own licences (gr-lora_sdr and GNU Radio: GPL-3
 
 ![Web Preview](Web_preview.png)
 ![Web Preview](SDR_LORA.png)
+![Web Preview](Phone_Layout.jpg)
