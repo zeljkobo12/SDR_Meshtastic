@@ -95,10 +95,15 @@ Third-party components keep their own licences (gr-lora_sdr and GNU Radio: GPL-3
 ### Web Preview
 
 ![Web Preview](images/Web_view.png)
-![Web Preview](images/Phone_Layout.jpg)
 
+
+### Mobile Web Preview
+
+![Mobile Web Preview](images/Phone_Layout.jpg)
 
 ### sdrpp
 
 ![sdrpp](images/SDR_LORA.png)
+
+
 
