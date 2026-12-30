@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 YU7TTY
 """mesh_web.py - browser interface for the Meshtastic SDR client.
 
   python mesh_web.py                 serve http://127.0.0.1:8080   (open it in a browser)
@@ -611,6 +609,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:300px 1fr;gap:12px;p
 .b-src{background:#3f9d4d}.b-hop{background:#b7791f}.b-dst{background:#2b8fc7}
 .trace .lk{display:flex;gap:12px;align-items:center;margin:2px 0 2px 6px;font-size:12.5px}.tx{color:#3f9d4d}.rx{color:#2b8fc7}
 .trace h4{margin:8px 0 2px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+#maptip{position:fixed;z-index:60;pointer-events:none;max-width:min(340px,90vw);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 11px;box-shadow:0 6px 22px rgba(0,0,0,.45);font-size:13px;line-height:1.4}#maptip[hidden]{display:none}#maptip b{font-size:14.5px;overflow-wrap:anywhere}#maptip .tb+div{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}#maptip .m{color:var(--mute)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:30}.modal.on{display:flex}
 .modal .trace{width:min(480px,94%);padding:16px 18px;align-self:auto}.modal .x{float:right;border:0;background:none;font-size:18px;padding:0 4px}
 [hidden]{display:none!important}
@@ -760,7 +759,7 @@ const DIRS=["N","NE","E","SE","S","SW","W","NW"];function compass(b){return DIRS
 function fmtKm(k){return k<1?Math.round(k*1000)+" m":k.toFixed(k<10?1:0)+" km"}
 function hasPos(){return ME&&typeof ME.lat==="number"&&typeof ME.lon==="number"}
 function hasLoc(n){return typeof n.lat==="number"&&typeof n.lon==="number"}
-let MAPPTS=[],MV=null,MSEL=null,MAPDIM=null,MAPRAF=0,TILES=new Map(),TILEOK=0,TILEBAD=0,MLAYER="gray";
+let MAPPTS=[],HOV=null,MV=null,MSEL=null,MAPDIM=null,MAPRAF=0,TILES=new Map(),TILEOK=0,TILEBAD=0,MLAYER="gray";
 try{MLAYER=localStorage.getItem("maplayer")||"gray"}catch(e){}
 const LAYERS={
   gray:{max:16,url:(z,x,y,d)=>"https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_"+(d?"Dark":"Light")+"_Gray_Base/MapServer/tile/"+z+"/"+y+"/"+x,att:"Tiles © Esri — Source: Esri, DeLorme, HERE, and other contributors"},
@@ -807,7 +806,7 @@ function drawMap(){
   g.lineJoin="round";
   pts.forEach(p=>{if(p.X<-20||p.X>W+20||p.Y<-20||p.Y>H+20)return;
     const age=now-(p.n.pos_t||p.n.last||0);g.globalAlpha=age<900?1:age<7200?.8:.55;
-    g.fillStyle=acc;g.strokeStyle=L.max?"#fff":ink;g.lineWidth=2;g.beginPath();g.arc(p.X,p.Y,p.n===MSEL?9:6,0,7);g.fill();g.stroke();
+    g.fillStyle=acc;g.strokeStyle=L.max?"#fff":ink;g.lineWidth=2;g.beginPath();g.arc(p.X,p.Y,p.n===MSEL||p.n===HOV?9:6,0,7);g.fill();g.stroke();if(p.n===HOV){g.lineWidth=2;g.strokeStyle=acc;g.beginPath();g.arc(p.X,p.Y,14,0,7);g.stroke()}
     const t=p.n.short||p.n.name||p.n.id_hex,tw=g.measureText(t).width,right=p.X<=W-tw-20,lx=right?p.X+11:p.X-11-tw,box=[lx-2,p.Y-9,lx+tw+2,p.Y+9];
     if(!placed.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1])){placed.push(box);g.textAlign="left";g.lineWidth=3.5;g.strokeStyle=halo;g.strokeText(t,lx,p.Y);g.fillStyle=txt;g.fillText(t,lx,p.Y)}
     g.globalAlpha=1;MAPPTS.push({X:p.X,Y:p.Y,n:p.n})});
@@ -827,12 +826,12 @@ function mapInfo(n){let t=(n.name||n.id_hex)+(n.short?" ("+n.short+")":"");
   t+=" · "+n.lat.toFixed(4)+", "+n.lon.toFixed(4);if(typeof n.alt==="number")t+=" · "+n.alt+" m";
   if(typeof n.hops==="number")t+=" · "+(n.hops===0?"direct":n.hops+" hop"+(n.hops>1?"s":""));
   if(typeof n.snr==="number")t+=" · SNR "+n.snr.toFixed(1)+" dB";return t}
-const MAPHINT="Scroll or use + / − to zoom, drag to move, click a node for details.";
+const MAPHINT="Scroll or use + / − to zoom, drag to move, hover or click a node for details.";
 $("maplayer").value=LAYERS[MLAYER]?MLAYER:"gray";
 $("maplayer").onchange=()=>{MLAYER=$("maplayer").value;try{localStorage.setItem("maplayer",MLAYER)}catch(e){};TILEBAD=0;$("mapinfo").textContent=MAPHINT;drawMap()};
 $("mapb").onclick=()=>{$("mapm").classList.add("on");MV=null;MSEL=null;TILEBAD=0;$("mapinfo").textContent=MAPHINT;drawMap()};
 $("mapx").onclick=()=>$("mapm").classList.remove("on");
-$("mapm").addEventListener("click",e=>{if(e.target===$("mapm"))$("mapm").classList.remove("on")});
+$("mapm").addEventListener("click",e=>{if(e.target===$("mapm")){$("mapm").classList.remove("on");TIP.hidden=true;HOV=null}});
 $("mapin").onclick=()=>mapZoom(1,$("mapcv").width/2,$("mapcv").height/2);
 $("mapout").onclick=()=>mapZoom(-1,$("mapcv").width/2,$("mapcv").height/2);
 $("maprst").onclick=()=>{MV=null;MSEL=null;$("mapinfo").textContent=MAPHINT;drawMap()};
@@ -853,6 +852,27 @@ const ptrEnd=e=>{PTR.delete(e.pointerId);if(PTR.size<2)PINCH=null;
   if(!PTR.size){$("mapcv").style.cursor="grab";setTimeout(()=>{DRAG=null},0)}};
 $("mapcv").addEventListener("pointerup",ptrEnd);$("mapcv").addEventListener("pointercancel",ptrEnd);
 $("mapcv").style.cursor="grab";
+// ---- hover: long name tooltip + pointer cursor over a node (mouse only)
+const TIP=el("div");TIP.id="maptip";TIP.hidden=true;document.body.appendChild(TIP);
+function tipHide(){TIP.hidden=true;if(HOV){HOV=null;if($("mapm").classList.contains("on"))drawMap()}if(!PTR.size)$("mapcv").style.cursor="grab"}
+function tipBlock(n){const d=el("div","tb"),t=el("div");t.append(el("b","",n.name||n.id_hex));d.append(t);
+  const ids=[];if(n.short)ids.push(n.short);ids.push("!"+(n.id_hex||"").replace(/^!/,""));d.append(el("div","m",ids.join(" · ")));
+  const bits=[];if(hasPos()){bits.push(fmtKm(haversine(ME.lat,ME.lon,n.lat,n.lon))+" "+compass(bearing(ME.lat,ME.lon,n.lat,n.lon)))}
+  if(typeof n.hops==="number")bits.push(n.hops===0?"direct":n.hops+" hop"+(n.hops>1?"s":""));if(typeof n.snr==="number")bits.push("SNR "+n.snr.toFixed(1)+" dB");
+  if(bits.length)d.append(el("div","",bits.join(" · ")));
+  const pos=n.lat.toFixed(4)+", "+n.lon.toFixed(4)+(typeof n.alt==="number"?" · "+n.alt+" m":"");d.append(el("div","m","📍 "+pos+(n.last?" · heard "+ago(n.last)+" ago":"")));
+  return d}
+$("mapcv").addEventListener("pointermove",e=>{if(e.pointerType!=="mouse"||PTR.size||!MV)return;
+  const [x,y]=mapPos(e),near=MAPPTS.map(p=>({p,d:Math.hypot(p.X-x,p.Y-y)})).filter(o=>o.d<14).sort((a,b)=>a.d-b.d);
+  if(!near.length){tipHide();return}
+  $("mapcv").style.cursor="pointer";const first=near[0].p.n;if(HOV!==first){HOV=first;drawMap()}
+  TIP.replaceChildren(tipBlock(first));if(near.length>1)TIP.append(el("div","m","+ "+(near.length-1)+" more here - zoom in"));
+  TIP.hidden=false;const w=TIP.offsetWidth,h=TIP.offsetHeight;let tx=e.clientX+16,ty=e.clientY+16;
+  if(tx+w>innerWidth-6)tx=e.clientX-w-12;if(ty+h>innerHeight-6)ty=e.clientY-h-12;TIP.style.left=Math.max(6,tx)+"px";TIP.style.top=Math.max(6,ty)+"px"});
+$("mapcv").addEventListener("pointerleave",()=>{if(!PTR.size)tipHide()});
+$("mapcv").addEventListener("pointerdown",()=>{TIP.hidden=true});
+$("mapcv").addEventListener("wheel",()=>{TIP.hidden=true},{passive:true});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")TIP.hidden=true});
 $("mapcv").addEventListener("click",e=>{if(DRAG&&DRAG.moved)return;const [x,y]=mapPos(e);
   const near=MAPPTS.map(p=>({p,d:Math.hypot(p.X-x,p.Y-y)})).filter(o=>o.d<16).sort((a,b)=>a.d-b.d);
   MSEL=near.length?near[0].p.n:null;
