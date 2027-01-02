@@ -105,5 +105,9 @@ Third-party components keep their own licences (gr-lora_sdr and GNU Radio: GPL-3
 
 ![sdrpp](images/SDR_LORA.png)
 
+### Architecture diagram
+
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/zeljkobo12/sdr_meshtastic?utm_source=readme&utm_medium=badge)
+
 
 
